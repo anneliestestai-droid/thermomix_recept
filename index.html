@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Thermomix Recept Scanner</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --rood: #C8382A;
+    --rood-donker: #9E2A1F;
+    --rood-licht: #F5EAE8;
+    --wit: #FDFAF8;
+    --zwart: #1A1210;
+    --grijs: #7A6E6B;
+    --grijs-licht: #F0ECEB;
+    --groen: #2D6A4F;
+    --goud: #C9A84C;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--wit); color: var(--zwart); min-height: 100vh; max-width: 480px; margin: 0 auto; }
+
+  .header {
+    background: var(--rood);
+    padding: 16px 20px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .header-logo { display: flex; align-items: center; gap: 10px; }
+  .header-icon { width: 34px; height: 34px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .header h1 { font-family: 'Playfair Display', serif; font-size: 18px; color: white; font-weight: 700; }
+  .header p { color: rgba(255,255,255,0.75); font-size: 11px; font-weight: 300; }
+  .header-recepten-btn {
+    background: rgba(255,255,255,0.2);
+    color: white;
+    border: none;
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    white-space: nowrap;
+  }
+
+  .scherm { display: none; padding: 20px; }
+  .scherm.actief { display: block; }
+
+  /* Upload */
+  .upload-zone {
+    border: 2px dashed #D4C5C3;
+    border-radius: 20px;
+    padding: 36px 20px;
+    text-align: center;
+    background: var(--grijs-licht);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .upload-zone:active { transform: scale(0.98); background: var(--rood-licht); border-color: var(--rood); }
+  .upload-zone .upload-icon { font-size: 44px; margin-bottom: 14px; }
+  .upload-zone h2 { font-family: 'Playfair Display', serif; font-size: 20px; margin-bottom: 6px; }
+  .upload-zone p { color: var(--grijs); font-size: 14px; }
+  #foto-input { display: none; }
+
+  .preview-container { margin-top: 16px; display: none; }
+  .preview-container img { width: 100%; border-radius: 14px; max-height: 260px; object-fit: cover; }
+
+  .btn {
+    display: block; width: 100%; padding: 15px;
+    border: none; border-radius: 14px;
+    font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 500;
+    cursor: pointer; transition: all 0.2s; margin-top: 12px;
+  }
+  .btn-primair { background: var(--rood); color: white; }
+  .btn-primair:active { background: var(--rood-donker); transform: scale(0.98); }
+  .btn-primair:disabled { background: #C4B0AE; cursor: not-allowed; }
+  .btn-secundair { background: var(--grijs-licht); color: var(--zwart); }
+  .btn-secundair:active { background: #E0D8D6; transform: scale(0.98); }
+  .btn-groen { background: var(--groen); color: white; }
+  .btn-groen:active { background: #1E4D38; transform: scale(0.98); }
+
+  /* Laden */
+  #scherm-laden { text-align: center; padding: 60px 20px; }
+  .spinner { width: 56px; height: 56px; border: 4px solid var(--grijs-licht); border-top-color: var(--rood); border-radius: 50%; animation: draaien 0.8s linear infinite; margin: 0 auto 20px; }
+  @keyframes draaien { to { transform: rotate(360deg); } }
+  #scherm-laden h2 { font-family: 'Playfair Display', serif; font-size: 20px; margin-bottom: 6px; }
+  #scherm-laden p { color: var(--grijs); font-size: 13px; }
+
+  /* Recept */
+  .recept-header { background: var(--rood); margin: -20px -20px 20px; padding: 20px; }
+  .recept-header h2 { font-family: 'Playfair Display', serif; font-size: 24px; color: white; line-height: 1.2; margin-bottom: 10px; }
+  .recept-meta { display: flex; gap: 10px; flex-wrap: wrap; }
+  .meta-badge { background: rgba(255,255,255,0.2); color: white; padding: 4px 10px; border-radius: 20px; font-size: 12px; }
+
+  .sectie-titel { font-family: 'Playfair Display', serif; font-size: 17px; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 2px solid var(--rood-licht); }
+
+  .ingredienten-lijst { list-style: none; margin-bottom: 24px; }
+  .ingredienten-lijst li { padding: 9px 0; border-bottom: 1px solid var(--grijs-licht); font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .ingredienten-lijst li::before { content: ''; width: 5px; height: 5px; background: var(--rood); border-radius: 50%; flex-shrink: 0; }
+
+  .stappen-nav { position: sticky; top: 66px; background: var(--wit); padding: 10px 0; z-index: 50; margin-bottom: 14px; }
+  .stap-voortgang { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .stap-voortgang::-webkit-scrollbar { display: none; }
+  .stap-dot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--grijs-licht); background: white; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; color: var(--grijs); flex-shrink: 0; cursor: pointer; transition: all 0.2s; }
+  .stap-dot.actief { background: var(--rood); border-color: var(--rood); color: white; }
+  .stap-dot.klaar { background: var(--groen); border-color: var(--groen); color: white; }
+
+  .stap-kaart { background: white; border-radius: 18px; padding: 20px; box-shadow: 0 2px 16px rgba(0,0,0,0.07); margin-bottom: 14px; }
+  .stap-nummer { font-size: 11px; font-weight: 500; color: var(--rood); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+  .stap-instructie { font-size: 17px; line-height: 1.6; color: var(--zwart); margin-bottom: 16px; font-family: 'Playfair Display', serif; }
+  .stap-instellingen { display: flex; gap: 8px; flex-wrap: wrap; }
+  .instelling-badge { background: var(--rood-licht); color: var(--rood-donker); padding: 7px 12px; border-radius: 10px; font-size: 13px; font-weight: 500; }
+
+  .stap-knoppen { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+  .stap-knoppen .btn { margin-top: 0; }
+
+  .tips-box { background: #FFF8E7; border-left: 4px solid var(--goud); border-radius: 0 12px 12px 0; padding: 14px; margin-top: 20px; font-size: 13px; line-height: 1.6; color: #5C4A00; }
+  .tips-box strong { display: block; margin-bottom: 4px; }
+
+  .klaar-scherm { text-align: center; padding: 32px 0; }
+  .klaar-icon { font-size: 56px; margin-bottom: 16px; }
+  .klaar-scherm h2 { font-family: 'Playfair Display', serif; font-size: 26px; margin-bottom: 6px; }
+  .klaar-scherm p { color: var(--grijs); margin-bottom: 20px; }
+
+  .fout-box { background: #FEF2F2; border: 1px solid #FECACA; border-radius: 12px; padding: 14px; color: #991B1B; font-size: 13px; margin-top: 14px; display: none; }
+
+  /* Mijn Recepten */
+  .recepten-lijst { display: flex; flex-direction: column; gap: 12px; }
+  .recept-kaart {
+    background: white;
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .recept-kaart:active { transform: scale(0.98); }
+  .recept-kaart-icon { width: 48px; height: 48px; background: var(--rood-licht); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+  .recept-kaart-info { flex: 1; min-width: 0; }
+  .recept-kaart-titel { font-weight: 500; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .recept-kaart-meta { color: var(--grijs); font-size: 12px; margin-top: 2px; }
+  .recept-kaart-verwijder { background: none; border: none; font-size: 18px; cursor: pointer; padding: 4px; color: var(--grijs); flex-shrink: 0; }
+
+  .leeg-staat { text-align: center; padding: 48px 20px; color: var(--grijs); }
+  .leeg-staat .leeg-icon { font-size: 48px; margin-bottom: 14px; }
+  .leeg-staat p { font-size: 14px; line-height: 1.6; }
+
+  .opgeslagen-melding {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--groen); color: white;
+    padding: 12px 24px; border-radius: 30px;
+    font-size: 14px; font-weight: 500;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    opacity: 0; transition: opacity 0.3s;
+    pointer-events: none; white-space: nowrap;
+    z-index: 999;
+  }
+  .opgeslagen-melding.zichtbaar { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-logo">
+    <div class="header-icon">🍳</div>
+    <div>
+      <h1>Thermomix Scanner</h1>
+      <p>Foto → Stap voor stap recept</p>
+    </div>
+  </div>
+  <button class="header-recepten-btn" onclick="toonScherm('scherm-recepten')">
+    📚 Mijn recepten
+  </button>
+</div>
+
+<!-- SCHERM 1: Upload -->
+<div id="scherm-upload" class="scherm actief">
+  <div class="upload-zone" onclick="document.getElementById('foto-input').click()">
+    <div class="upload-icon">📸</div>
+    <h2>Foto van recept</h2>
+    <p>Tik hier om een foto te maken of te kiezen uit je galerij</p>
+    <input type="file" id="foto-input" accept="image/*" capture="environment">
+  </div>
+  <div class="preview-container" id="preview-container">
+    <img id="preview-img" src="" alt="Recept foto">
+  </div>
+  <div class="fout-box" id="fout-box"></div>
+  <button class="btn btn-primair" id="btn-analyseer" disabled onclick="analyseer()">🔍 Recept analyseren</button>
+  <button class="btn btn-secundair" onclick="document.getElementById('foto-input').click()">📷 Andere foto kiezen</button>
+</div>
+
+<!-- SCHERM 2: Laden -->
+<div id="scherm-laden" class="scherm">
+  <div class="spinner"></div>
+  <h2>Recept analyseren...</h2>
+  <p>AI leest je recept en maakt<br>Thermomix-instructies</p>
+</div>
+
+<!-- SCHERM 3: Recept -->
+<div id="scherm-recept" class="scherm"></div>
+
+<!-- SCHERM 4: Mijn Recepten -->
+<div id="scherm-recepten" class="scherm">
+  <h3 class="sectie-titel" style="margin-bottom:16px">📚 Mijn recepten</h3>
+  <div id="recepten-lijst"></div>
+  <button class="btn btn-primair" onclick="toonScherm('scherm-upload')" style="margin-top:20px">
+    📸 Nieuw recept scannen
+  </button>
+</div>
+
+<div class="opgeslagen-melding" id="opgeslagen-melding">✓ Recept opgeslagen!</div>
+
+<script>
+let huidigeFoto = null;
+let huidigeMime = null;
+let receptData = null;
+let huidigeStap = 0;
+let klaareStappen = new Set();
+
+// ── Opslag ──────────────────────────────────────────────
+function laadRecepten() {
+  try { return JSON.parse(localStorage.getItem('thermomix_recepten') || '[]'); }
+  catch { return []; }
+}
+
+function slaReceptenOp(recepten) {
+  localStorage.setItem('thermomix_recepten', JSON.stringify(recepten));
+}
+
+function slaHuidigRecept() {
+  if (!receptData) return;
+  const recepten = laadRecepten();
+  const nieuw = { ...receptData, id: Date.now(), opgeslagenOp: new Date().toLocaleDateString('nl-BE') };
+  // Voorkom dubbelen op basis van titel
+  const bestaatAl = recepten.some(r => r.titel === nieuw.titel);
+  if (!bestaatAl) recepten.unshift(nieuw);
+  else { const i = recepten.findIndex(r => r.titel === nieuw.titel); recepten[i] = nieuw; }
+  slaReceptenOp(recepten);
+  toonMelding('✓ Recept opgeslagen!');
+}
+
+function verwijderRecept(id, event) {
+  event.stopPropagation();
+  const recepten = laadRecepten().filter(r => r.id !== id);
+  slaReceptenOp(recepten);
+  toonReceptenLijst();
+}
+
+function toonMelding(tekst) {
+  const el = document.getElementById('opgeslagen-melding');
+  el.textContent = tekst;
+  el.classList.add('zichtbaar');
+  setTimeout(() => el.classList.remove('zichtbaar'), 2500);
+}
+
+// ── Foto ────────────────────────────────────────────────
+document.getElementById('foto-input').addEventListener('change', function(e) {
+  const bestand = e.target.files[0];
+  if (!bestand) return;
+  huidigeMime = bestand.type || 'image/jpeg';
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    huidigeFoto = ev.target.result.split(',')[1];
+    document.getElementById('preview-img').src = ev.target.result;
+    document.getElementById('preview-container').style.display = 'block';
+    document.getElementById('btn-analyseer').disabled = false;
+    document.getElementById('fout-box').style.display = 'none';
+  };
+  reader.readAsDataURL(bestand);
+});
+
+// ── Analyseren ──────────────────────────────────────────
+async function analyseer() {
+  toonScherm('scherm-laden');
+  try {
+    const response = await fetch('/analyseer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ foto: huidigeFoto, mime_type: huidigeMime })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.fout || 'Onbekende fout');
+    receptData = data;
+    huidigeStap = 0;
+    klaareStappen = new Set();
+    toonRecept();
+  } catch (err) {
+    toonScherm('scherm-upload');
+    const fb = document.getElementById('fout-box');
+    fb.textContent = '❌ ' + err.message;
+    fb.style.display = 'block';
+  }
+}
+
+// ── Recept weergeven ────────────────────────────────────
+function toonRecept() {
+  const r = receptData;
+  const container = document.getElementById('scherm-recept');
+  const dots = r.stappen.map((s, i) => `<div class="stap-dot ${i===0?'actief':''}" id="dot-${i}" onclick="gaNaarStap(${i})">${i+1}</div>`).join('');
+  const ings = r.ingredienten.map(ing => `<li>${ing}</li>`).join('');
+
+  container.innerHTML = `
+    <div class="recept-header">
+      <h2>${r.titel}</h2>
+      <div class="recept-meta">
+        ${r.porties ? `<span class="meta-badge">👥 ${r.porties}</span>` : ''}
+        ${r.bereidingstijd ? `<span class="meta-badge">⏱ ${r.bereidingstijd}</span>` : ''}
+        <span class="meta-badge">📋 ${r.stappen.length} stappen</span>
+      </div>
+    </div>
+
+    <button class="btn btn-groen" onclick="slaHuidigRecept()" style="margin-bottom:20px">
+      💾 Recept opslaan
+    </button>
+
+    <h3 class="sectie-titel">Ingrediënten</h3>
+    <ul class="ingredienten-lijst">${ings}</ul>
+
+    <h3 class="sectie-titel">Stappen</h3>
+    <div class="stappen-nav">
+      <div class="stap-voortgang" id="stap-voortgang">${dots}</div>
+    </div>
+    <div id="stap-inhoud"></div>
+
+    ${r.tips ? `<div class="tips-box"><strong>💡 Tip</strong>${r.tips}</div>` : ''}
+    <button class="btn btn-secundair" onclick="nieuwesFoto()" style="margin-top:20px">📸 Nieuw recept scannen</button>
+  `;
+
+  toonScherm('scherm-recept');
+  toonStap(0);
+}
+
+function toonStap(index) {
+  const stap = receptData.stappen[index];
+  const totaal = receptData.stappen.length;
+  const isLaatste = index === totaal - 1;
+
+  const badges = [];
+  if (stap.tijd) badges.push(`<span class="instelling-badge">⏱ ${stap.tijd}</span>`);
+  if (stap.temperatuur) badges.push(`<span class="instelling-badge">🌡 ${stap.temperatuur}</span>`);
+  if (stap.snelheid) badges.push(`<span class="instelling-badge">⚡ Snelheid ${stap.snelheid}</span>`);
+
+  document.getElementById('stap-inhoud').innerHTML = `
+    <div class="stap-kaart">
+      <div class="stap-nummer">Stap ${stap.nummer} van ${totaal}</div>
+      <div class="stap-instructie">${stap.instructie}</div>
+      ${badges.length ? `<div class="stap-instellingen">${badges.join('')}</div>` : ''}
+    </div>
+    <div class="stap-knoppen">
+      <button class="btn btn-secundair" onclick="vorigeStap()" ${index===0?'disabled':''}>← Vorige</button>
+      <button class="btn btn-primair" onclick="${isLaatste?'klaar()':'volgendeStap()'}">
+        ${isLaatste ? '✓ Klaar!' : 'Volgende →'}
+      </button>
+    </div>
+  `;
+  const dot = document.getElementById(`dot-${index}`);
+  if (dot) dot.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+}
+
+function gaNaarStap(index) {
+  document.querySelectorAll('.stap-dot').forEach((dot, i) => {
+    dot.className = 'stap-dot' + (klaareStappen.has(i) ? ' klaar' : '') + (i===index ? ' actief' : '');
+  });
+  huidigeStap = index;
+  toonStap(index);
+}
+
+function volgendeStap() { klaareStappen.add(huidigeStap); gaNaarStap(huidigeStap + 1); }
+function vorigeStap() { if (huidigeStap > 0) gaNaarStap(huidigeStap - 1); }
+
+function klaar() {
+  klaareStappen.add(huidigeStap);
+  document.querySelectorAll('.stap-dot').forEach(d => d.className = 'stap-dot klaar');
+  document.getElementById('stap-inhoud').innerHTML = `
+    <div class="klaar-scherm">
+      <div class="klaar-icon">🎉</div>
+      <h2>Eet smakelijk!</h2>
+      <p>Je Thermomix-recept is klaar</p>
+      <button class="btn btn-groen" onclick="slaHuidigRecept()">💾 Recept opslaan</button>
+      <button class="btn btn-secundair" onclick="nieuwesFoto()" style="margin-top:8px">📸 Nieuw recept</button>
+    </div>
+  `;
+}
+
+// ── Mijn Recepten ───────────────────────────────────────
+function toonReceptenLijst() {
+  const recepten = laadRecepten();
+  const container = document.getElementById('recepten-lijst');
+
+  if (recepten.length === 0) {
+    container.innerHTML = `
+      <div class="leeg-staat">
+        <div class="leeg-icon">📭</div>
+        <p>Je hebt nog geen recepten opgeslagen.<br>Scan een recept en tik op "Recept opslaan".</p>
+      </div>`;
+    return;
+  }
+
+  container.innerHTML = `<div class="recepten-lijst">${
+    recepten.map(r => `
+      <div class="recept-kaart" onclick="openOpgeslagenRecept(${r.id})">
+        <div class="recept-kaart-icon">🍽</div>
+        <div class="recept-kaart-info">
+          <div class="recept-kaart-titel">${r.titel}</div>
+          <div class="recept-kaart-meta">${r.stappen.length} stappen · ${r.opgeslagenOp || ''}</div>
+        </div>
+        <button class="recept-kaart-verwijder" onclick="verwijderRecept(${r.id}, event)">🗑</button>
+      </div>
+    `).join('')
+  }</div>`;
+}
+
+function openOpgeslagenRecept(id) {
+  const recepten = laadRecepten();
+  const recept = recepten.find(r => r.id === id);
+  if (!recept) return;
+  receptData = recept;
+  huidigeStap = 0;
+  klaareStappen = new Set();
+  toonRecept();
+}
+
+function nieuwesFoto() {
+  huidigeFoto = null; receptData = null;
+  document.getElementById('preview-container').style.display = 'none';
+  document.getElementById('btn-analyseer').disabled = true;
+  document.getElementById('fout-box').style.display = 'none';
+  document.getElementById('foto-input').value = '';
+  toonScherm('scherm-upload');
+}
+
+function toonScherm(id) {
+  document.querySelectorAll('.scherm').forEach(s => s.classList.remove('actief'));
+  document.getElementById(id).classList.add('actief');
+  if (id === 'scherm-recepten') toonReceptenLijst();
+  window.scrollTo(0, 0);
+}
+</script>
+</body>
+</html>
